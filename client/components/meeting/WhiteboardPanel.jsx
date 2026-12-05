@@ -12,13 +12,10 @@ import {
 import Avatar from "../ui/Avatar";
 import IconButton from "../ui/IconButton";
 
-const noop = () => {};
+const noop = () => { };
 const tools = [
-  { id: "select", label: "Select", Icon: MousePointer2 },
   { id: "pen", label: "Pen", Icon: PencilLine },
   { id: "eraser", label: "Eraser", Icon: Eraser },
-  { id: "shape", label: "Shapes", Icon: Square },
-  { id: "text", label: "Text", Icon: Type },
 ];
 const colors = [
   { id: "primary-bright", label: "Emerald", className: "bg-primary-bright" },
@@ -62,9 +59,8 @@ const WhiteboardPanel = forwardRef(function WhiteboardPanel(
             aria-pressed={color === id}
             title={label}
             onClick={() => onColorChange(id)}
-            className={`flex h-9 w-9 items-center justify-center rounded-full ${
-              color === id ? "ring-2 ring-primary-bright ring-offset-2 ring-offset-surface" : ""
-            }`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full ${color === id ? "ring-2 ring-primary-bright ring-offset-2 ring-offset-surface" : ""
+              }`}
           >
             <span className={`h-6 w-6 rounded-full ${className}`} />
           </button>

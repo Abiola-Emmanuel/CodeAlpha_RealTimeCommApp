@@ -17,6 +17,8 @@ import { useAuth } from "../../../context/AuthContext";
 import { connectSocket, getSocket } from "../../../lib/socket";
 import { joinRoom } from "../../../lib/meetingClient";
 import useWebRTC from "../../../hooks/useWebRTC.js";
+import useFileTransfer, { formatSize } from "../../../hooks/useFileTransfer.js";
+import useWhiteboard from "../../../hooks/useWhiteboard.js";
 
 function MeetingContent() {
   const params = useParams();
@@ -26,7 +28,6 @@ function MeetingContent() {
   const roomId = Array.isArray(roomParam) ? roomParam[0] : roomParam;
   const canvasRef = useRef(null);
   const [joined, setJoined] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [whiteboardOpen, setWhiteboardOpen] = useState(false);
   const [activePanel, setActivePanel] = useState(null);
   const [copyNotice, setCopyNotice] = useState("");
@@ -41,8 +42,11 @@ function MeetingContent() {
   const joinedRef = useRef(false);
   const media = useLocalMedia();
   const { stream, start, stop } = media;
-  const { remoteStreams, callPeers } = useWebRTC({ localStream: stream });
-  const micOn = Boolean(stream) && media.micOn;
+  const { remoteStreams, callPeers, screenStream, startShare, stopShare, sendFile, onData } = useWebRTC({ localStream: stream });
+  const { files, share } = useFileTransfer({ sendFile, onData, peers });
+  const fileInputRef = useRef(null);
+  const whiteboard = useWhiteboard({ canvasRef, active: joined && whiteboardOpen, joined, tool, color, size });
+  const sharing = Boolean(screenStream); const micOn = Boolean(stream) && media.micOn;
   const cameraOn = Boolean(stream) && media.cameraOn;
   const toggleMic = stream ? media.toggleMic : start;
   const toggleCamera = stream ? media.toggleCamera : start;
@@ -63,12 +67,28 @@ function MeetingContent() {
       setPeers((current) => current.filter((p) => p.socketId !== socketId));
     };
 
+    const onChatMessage = (msg) => {
+      setMessages((current) => [
+        ...current,
+        {
+          id: msg.id,
+          sender: msg.sender,
+          text: msg.text,
+          time: new Date(msg.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          isMine: false,
+        },
+      ]);
+    };
+
     socket.on("room:user-joined", onUserJoined);
     socket.on("room:user-left", onUserLeft);
+    socket.on("chat:message", onChatMessage);
+
 
     return () => {
       socket.off("room:user-joined", onUserJoined);
       socket.off("room:user-left", onUserLeft);
+      socket.off("chat:message", onChatMessage);
       if (joinedRef.current) socket.emit("room:leave");
     };
   }, []);
@@ -77,9 +97,9 @@ function MeetingContent() {
     {
       id: "local",
       name: participantName,
-      stream,
       isMuted: !micOn,
-      cameraOff: !cameraOn,
+      stream: screenStream ?? stream,
+      cameraOff: sharing ? false : !cameraOn,
       isLocal: true,
       isSpeaking: false,
     },
@@ -125,22 +145,40 @@ function MeetingContent() {
 
   function leaveMeeting() {
     joinedRef.current = false;
+    stopShare();
     getSocket().emit("room:leave");
     stop();
     router.replace("/lobby");
   }
 
   function sendMessage(text) {
+    const clean = text.trim();
+    if (!clean) return;
+
+    getSocket().emit("chat:message", { text: clean });
+
     setMessages((current) => [
       ...current,
       {
         id: `${Date.now()}-${current.length}`,
         sender: participantName,
-        text,
+        text: clean,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         isMine: true,
       },
     ]);
+  }
+
+  async function handleFilePicked(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      await share(file);
+    } catch (err) {
+      setCopyNotice(err.message);
+      window.setTimeout(() => setCopyNotice(""), 2500);
+    }
   }
 
   if (!joined) {
@@ -214,7 +252,7 @@ function MeetingContent() {
             {copyNotice}
           </p>
         )}
-        {whiteboardOpen ? (
+        {whiteboardOpen && (
           <WhiteboardPanel
             ref={canvasRef}
             tool={tool}
@@ -223,12 +261,13 @@ function MeetingContent() {
             onToolChange={setTool}
             onColorChange={setColor}
             onSizeChange={setSize}
-            onClear={() => { }}
+            onClear={whiteboard.clear}
             participants={participants}
           />
-        ) : (
-          <VideoGrid participants={participants} />
         )}
+        <div className={whiteboardOpen ? "hidden" : "contents"}>
+          <VideoGrid participants={participants} />
+        </div>
       </main>
 
       <ControlBar
@@ -239,11 +278,39 @@ function MeetingContent() {
         chatOpen={activePanel === "chat"}
         onToggleMic={toggleMic}
         onToggleCamera={toggleCamera}
-        onToggleShare={() => setSharing((value) => !value)}
-        onToggleWhiteboard={() => setWhiteboardOpen((value) => !value)}
+        onToggleShare={() => (sharing ? stopShare() : startShare())} onToggleWhiteboard={() => setWhiteboardOpen((value) => !value)}
         onToggleChat={() => setActivePanel((current) => current === "chat" ? null : "chat")}
-        onSendFile={() => { }}
+        onSendFile={() => fileInputRef.current?.click()}
         onLeave={leaveMeeting} />
+
+      <input ref={fileInputRef} type="file" className="hidden" onChange={handleFilePicked} />
+
+      {files.length > 0 && (
+        <div className="fixed bottom-24 left-3 z-30 w-72 max-w-[calc(100%-1.5rem)] space-y-3 rounded-2xl border border-line bg-surface p-3 shadow-xl sm:bottom-28">
+          <p className="text-xs font-extrabold text-muted">Shared files</p>
+          {files.slice(-4).map((file) => (
+            <div key={file.id} className="space-y-1">
+              <p className="truncate text-sm font-bold text-ink">{file.name}</p>
+              <p className="text-xs text-muted">
+                {file.direction === "sent" ? "You sent" : `From ${file.from}`} · {formatSize(file.size)}
+                {file.status === "failed" && " · failed"}
+              </p>
+              {file.status === "receiving" || file.status === "sending" ? (
+                <div className="h-1.5 rounded-full bg-surface-2">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${Math.round(file.progress * 100)}%` }}
+                  />
+                </div>
+              ) : file.url ? (
+                <a href={file.url} download={file.name} className="text-xs font-extrabold text-primary hover:underline">
+                  Download
+                </a>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
 
       <ChatPanel
         messages={messages}

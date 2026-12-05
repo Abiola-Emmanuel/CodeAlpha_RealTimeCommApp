@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import IconButton from "../ui/IconButton";
 
-const noop = () => {};
+const noop = () => { };
 
 export default function ControlBar({
   micOn = true,
