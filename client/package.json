@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@next/swc-win32-x64-msvc": "^16.5.0",
     "axios": "^1.22.0",
     "lightningcss-win32-x64-msvc": "^1.32.0",
     "lucide-react": "^1.87.0",
