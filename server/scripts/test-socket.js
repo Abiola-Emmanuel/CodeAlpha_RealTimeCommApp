@@ -1,6 +1,10 @@
 import { io } from "socket.io-client";
 
 const token = process.argv[2];
+if (!token) {
+  console.log("Usage: node test-socket.js TOKEN");
+  process.exit(1);
+}
 
 const socket = io("http://localhost:5001", { auth: { token } });
 

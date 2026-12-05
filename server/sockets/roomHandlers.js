@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { createLimiter } from "../utils/socketRateLimit.js";
 
 const MAX_PARTICIPANTS = 6;
 
@@ -14,6 +15,9 @@ const generateRoomId = () => {
 };
 
 export const registerRoomHandlers = (socket) => {
+  const createLimiterForSocket = createLimiter({ max: 5, windowMs: 60000 });
+  const joinLimiter = createLimiter({ max: 10, windowMs: 60000 });
+
   const leaveRoom = () => {
     const roomId = socket.data.roomId;
     if (!roomId) return;
@@ -57,6 +61,10 @@ export const registerRoomHandlers = (socket) => {
   };
 
   socket.on("room:create", (callback) => {
+    if (!createLimiterForSocket()) {
+      return callback?.({ success: false, message: "Slow down" });
+    }
+
     const roomId = generateRoomId();
     rooms.set(roomId, new Map());
 
@@ -65,6 +73,10 @@ export const registerRoomHandlers = (socket) => {
   });
 
   socket.on("room:join", ({ roomId } = {}, callback) => {
+    if (!joinLimiter()) {
+      return callback?.({ success: false, message: "Slow down" });
+    }
+
     const id = String(roomId || "").trim().toLowerCase();
     const room = rooms.get(id);
 

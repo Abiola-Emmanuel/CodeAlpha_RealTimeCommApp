@@ -1,6 +1,10 @@
 import { io } from "socket.io-client";
 
 const [tokenA, tokenB] = process.argv.slice(2);
+if (!tokenA || !tokenB) {
+  console.log("Usage: node test-room.js TOKEN_A TOKEN_B");
+  process.exit(1);
+}
 const URL = "http://localhost:5001";
 
 const a = io(URL, { auth: { token: tokenA } });

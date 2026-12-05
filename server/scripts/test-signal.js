@@ -1,7 +1,7 @@
 import { io } from "socket.io-client";
 
 const [tokenA, tokenB, tokenC] = process.argv.slice(2);
-if (!tokenC) {
+if (!tokenA || !tokenB || !tokenC) {
   console.log("Need 3 tokens: node test-signal.js TOKEN_A TOKEN_B TOKEN_C");
   process.exit(1);
 }

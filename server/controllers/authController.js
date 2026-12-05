@@ -13,25 +13,51 @@ const publicUser = (user) => ({
   email: user.email,
 });
 
+const isValidEmail = (email) =>
+  email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
 export const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email: rawEmail, password } = req.body || {};
 
-    if (!name || !email || !password) {
+    if (typeof name !== "string") {
+      return res.status(400).json({ success: false, message: "Name must be a string" });
+    }
+
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 50) {
       return res.status(400).json({
         success: false,
-        message: "Name, email and password are required",
+        message: "Name must be between 2 and 50 characters",
       });
     }
 
-    if (password.length < 6) {
+    if (typeof rawEmail !== "string") {
+      return res.status(400).json({ success: false, message: "Email must be a string" });
+    }
+
+    const email = rawEmail.trim().toLowerCase();
+    if (email.length > 254) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 6 characters",
+        message: "Email must be 254 characters or fewer",
+      });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
       });
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be between 8 and 72 characters",
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
       return res.status(400).json({
@@ -41,7 +67,7 @@ export const registerUser = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashedPassword });
+    const user = await User.create({ name: trimmedName, email, password: hashedPassword });
 
     res.status(201).json({
       success: true,
@@ -50,22 +76,43 @@ export const registerUser = async (req, res) => {
       user: publicUser(user),
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error("registerUser failed:", error);
+    res.status(500).json({ success: false, message: "Something went wrong" });
   }
 };
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email: rawEmail, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof rawEmail !== "string") {
       return res.status(400).json({
         success: false,
-        message: "Email and password are required",
+        message: "Email must be a string",
       });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const email = rawEmail.trim().toLowerCase();
+    if (email.length > 254) {
+      return res.status(400).json({
+        success: false,
+        message: "Email must be 254 characters or fewer",
+      });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
+      });
+    }
+    if (typeof password !== "string" || password.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be a non-empty string",
+      });
+    }
+
+    const user = await User.findOne({ email });
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
@@ -81,6 +128,7 @@ export const loginUser = async (req, res) => {
       user: publicUser(user),
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error("loginUser failed:", error);
+    res.status(500).json({ success: false, message: "Something went wrong" });
   }
 };

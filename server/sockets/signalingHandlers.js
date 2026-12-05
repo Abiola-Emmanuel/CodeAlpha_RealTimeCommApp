@@ -1,9 +1,14 @@
+import { createLimiter } from "../utils/socketRateLimit.js";
+
 const SIGNAL_EVENTS = ["signal:offer", "signal:answer", "signal:ice"];
 
 export const registerSignalingHandlers = (io, socket) => {
+  const signalLimiter = createLimiter({ max: 200, windowMs: 10000 });
+
   SIGNAL_EVENTS.forEach((event) => {
     socket.on(event, (payload) => {
-      console.log("signal received:", event, "from", socket.user.name, "to", payload?.to);
+      if (!signalLimiter()) return;
+
       const { to, data } = payload || {};
       const roomId = socket.data.roomId;
 

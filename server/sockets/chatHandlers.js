@@ -1,9 +1,16 @@
 import crypto from "crypto";
+import { createLimiter } from "../utils/socketRateLimit.js";
 
 const MAX_LENGTH = 1000;
 
 export const registerChatHandlers = (socket) => {
+  const messageLimiter = createLimiter({ max: 10, windowMs: 5000 });
+
   socket.on("chat:message", (payload, callback) => {
+    if (!messageLimiter()) {
+      return callback?.({ success: false, message: "Slow down" });
+    }
+
     const roomId = socket.data.roomId;
     const text = typeof payload?.text === "string" ? payload.text.trim() : "";
 

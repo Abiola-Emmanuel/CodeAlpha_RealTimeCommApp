@@ -1,3 +1,7 @@
+
+
+import { createLimiter } from "../utils/socketRateLimit.js";
+
 const MAX_STROKES = 3000;
 const MAX_POINTS_PER_STROKE = 5000;
 const MAX_TOTAL_POINTS = 150000;
@@ -17,6 +21,10 @@ const cleanPoint = (p) => ({ x: p.x, y: p.y });
 const publicStroke = ({ id, tool, color, size, points }) => ({ id, tool, color, size, points });
 
 export const registerBoardHandlers = (io, socket) => {
+  const strokeStartLimiter = createLimiter({ max: 20, windowMs: 1000 });
+  const strokePointsLimiter = createLimiter({ max: 60, windowMs: 1000 });
+  const clearLimiter = createLimiter({ max: 3, windowMs: 5000 });
+
   // Every minute, forget boards whose room no longer exists.
   if (!sweeper) {
     sweeper = setInterval(() => {
@@ -41,6 +49,8 @@ export const registerBoardHandlers = (io, socket) => {
   });
 
   socket.on("board:stroke-start", (payload) => {
+    if (!strokeStartLimiter()) return;
+
     const found = getBoard();
     if (!found) return;
     const { roomId, board } = found;
@@ -64,6 +74,8 @@ export const registerBoardHandlers = (io, socket) => {
   });
 
   socket.on("board:stroke-points", (payload) => {
+    if (!strokePointsLimiter()) return;
+
     const found = getBoard();
     if (!found) return;
     const { roomId, board } = found;
@@ -85,6 +97,8 @@ export const registerBoardHandlers = (io, socket) => {
   });
 
   socket.on("board:clear", () => {
+    if (!clearLimiter()) return;
+
     const found = getBoard();
     if (!found) return;
     found.board.strokes.clear();
