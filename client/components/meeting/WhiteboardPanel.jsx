@@ -3,11 +3,8 @@
 import { forwardRef } from "react";
 import {
   Eraser,
-  MousePointer2,
   PencilLine,
-  Square,
   Trash2,
-  Type,
 } from "lucide-react";
 import Avatar from "../ui/Avatar";
 import IconButton from "../ui/IconButton";

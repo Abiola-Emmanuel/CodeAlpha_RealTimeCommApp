@@ -12,6 +12,36 @@ export default function VideoGrid({ participants = [] }) {
     );
   }
 
+  const sharingParticipants = participants.filter((person) => person.isSharing);
+  if (sharingParticipants.length > 0) {
+    const speaker = sharingParticipants.reduce((latest, person) =>
+      (person.sharingOrder || 0) > (latest.sharingOrder || 0) ? person : latest
+    );
+    const filmstrip = participants.filter((person) => person.id !== speaker.id);
+
+    return (
+      <div className="flex min-h-[60vh] flex-col gap-3 md:flex-row">
+        <VideoTile
+          key={speaker.id}
+          {...speaker}
+          isSpotlight
+          className="min-h-[45vh] min-w-0 flex-1 animate-tile-in md:min-h-[60vh] md:flex-[3]"
+        />
+        {filmstrip.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 md:flex md:w-1/4 md:flex-col">
+            {filmstrip.map((person) => (
+              <VideoTile
+                key={person.id}
+                {...person}
+                className="min-h-36 animate-tile-in md:min-h-0 md:flex-1"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (participants.length === 1) {
     const person = participants[0];
     return (

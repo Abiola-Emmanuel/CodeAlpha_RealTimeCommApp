@@ -18,6 +18,7 @@ import { connectSocket, getSocket } from "../../../lib/socket";
 import { joinRoom } from "../../../lib/meetingClient";
 import useWebRTC from "../../../hooks/useWebRTC.js";
 import useFileTransfer, { formatSize } from "../../../hooks/useFileTransfer.js";
+import useMediaState from "../../../hooks/useMediaState.js";
 import useWhiteboard from "../../../hooks/useWhiteboard.js";
 
 function MeetingContent() {
@@ -50,6 +51,9 @@ function MeetingContent() {
   const cameraOn = Boolean(stream) && media.cameraOn;
   const toggleMic = stream ? media.toggleMic : start;
   const toggleCamera = stream ? media.toggleCamera : start;
+  const { mediaStates, sharingOrder } = useMediaState({ joined, micOn, cameraOn, sharing });
+  const activePanelRef = useRef(null);
+  const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
     start();
@@ -78,6 +82,9 @@ function MeetingContent() {
           isMine: false,
         },
       ]);
+      if (activePanelRef.current !== "chat") {
+        setChatUnread((current) => current + 1);
+      }
     };
 
     socket.on("room:user-joined", onUserJoined);
@@ -100,20 +107,41 @@ function MeetingContent() {
       isMuted: !micOn,
       stream: screenStream ?? stream,
       cameraOff: sharing ? false : !cameraOn,
+      isSharing: sharing,
+      sharingOrder,
       isLocal: true,
       isSpeaking: false,
     },
-    ...peers.map((peer) => ({
-      id: peer.socketId,
-      name: peer.name,
-      stream: remoteStreams[peer.socketId] ?? null,
-      isMuted: false,
-      cameraOff: !remoteStreams[peer.socketId],
-      isLocal: false,
-      isSpeaking: false,
-    })),
+    ...peers.map((peer) => {
+      const state = mediaStates[peer.socketId];
+      const remoteStream = remoteStreams[peer.socketId] ?? null;
+      const isSharing = state?.sharing === true;
+
+      return {
+        id: peer.socketId,
+        name: peer.name,
+        stream: remoteStream,
+        isMuted: state?.micOn === false,
+        cameraOff: !isSharing && (!remoteStream || state?.cameraOn === false),
+        isSharing,
+        sharingOrder: state?.sharingOrder ?? null,
+        isLocal: false,
+        isSpeaking: false,
+      };
+    }),
   ];
 
+  function togglePanel(panel) {
+    const next = activePanelRef.current === panel ? null : panel;
+    activePanelRef.current = next;
+    setActivePanel(next);
+    if (next === "chat") setChatUnread(0);
+  }
+
+  function closePanel() {
+    activePanelRef.current = null;
+    setActivePanel(null);
+  }
 
   async function copyValue(value, label) {
     try {
@@ -228,7 +256,7 @@ function MeetingContent() {
         <div className="flex items-center justify-end gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={() => setActivePanel((current) => current === "participants" ? null : "participants")}
+            onClick={() => togglePanel("participants")}
             className="flex -space-x-2"
             aria-label={`Show participants (${participants.length})`}
           >
@@ -276,10 +304,11 @@ function MeetingContent() {
         sharing={sharing}
         whiteboardOpen={whiteboardOpen}
         chatOpen={activePanel === "chat"}
+        chatUnread={chatUnread}
         onToggleMic={toggleMic}
         onToggleCamera={toggleCamera}
         onToggleShare={() => (sharing ? stopShare() : startShare())} onToggleWhiteboard={() => setWhiteboardOpen((value) => !value)}
-        onToggleChat={() => setActivePanel((current) => current === "chat" ? null : "chat")}
+        onToggleChat={() => togglePanel("chat")}
         onSendFile={() => fileInputRef.current?.click()}
         onLeave={leaveMeeting} />
 
@@ -316,12 +345,12 @@ function MeetingContent() {
         messages={messages}
         onSend={sendMessage}
         open={activePanel === "chat"}
-        onClose={() => setActivePanel(null)}
+        onClose={closePanel}
       />
       <ParticipantsList
         participants={participants}
         open={activePanel === "participants"}
-        onClose={() => setActivePanel(null)}
+        onClose={closePanel}
       />
     </div>
   );

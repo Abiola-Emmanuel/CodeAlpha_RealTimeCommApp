@@ -91,7 +91,7 @@ export default function useWebRTC({ localStream }) {
     };
 
     return entry;
-  }, []);
+  }, [setupChannel]);
 
 
   const replaceVideoTrack = useCallback(async (track) => {
@@ -142,7 +142,7 @@ export default function useWebRTC({ localStream }) {
         }
       }
     },
-    [createPeer]
+    [createPeer, setupChannel]
   );
 
   const sendFile = useCallback(async (file, onProgress) => {

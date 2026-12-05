@@ -11,6 +11,8 @@ export default function VideoTile({
   isMuted = false,
   cameraOff = false,
   isSpeaking = false,
+  isSharing = false,
+  isSpotlight = false,
   className = "",
 }) {
   const videoRef = useRef(null);
@@ -24,7 +26,9 @@ export default function VideoTile({
   return (
     <div
       role="group"
-      className={`relative isolate min-h-0 overflow-hidden rounded-2xl bg-tile ${
+      className={`relative isolate min-h-0 overflow-hidden rounded-2xl ${
+        isSharing ? "bg-ink" : "bg-tile"
+      } ${
         isSpeaking ? "ring-2 ring-primary-bright" : ""
       } ${className}`}
       aria-label={`Video tile for ${name}`}
@@ -35,7 +39,9 @@ export default function VideoTile({
         playsInline
         muted={isLocal}
         aria-label={`${name}'s video`}
-        className={`absolute inset-0 h-full w-full object-cover ${showVideo ? "" : "hidden"}`}
+        className={`absolute inset-0 h-full w-full ${
+          isSharing ? "object-contain" : "object-cover"
+        } ${isLocal && !isSharing ? "-scale-x-100" : ""} ${showVideo ? "" : "hidden"}`}
       />
       {!showVideo && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -51,6 +57,11 @@ export default function VideoTile({
           </>
         )}
       </div>
+      {isSpotlight && (
+        <div className="absolute right-3 top-3 rounded-full bg-ink/80 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
+          {name} is presenting
+        </div>
+      )}
     </div>
   );
 }

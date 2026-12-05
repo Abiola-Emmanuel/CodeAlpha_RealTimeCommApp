@@ -19,6 +19,7 @@ export default function ControlBar({
   sharing = false,
   whiteboardOpen = false,
   chatOpen = false,
+  chatUnread = 0,
   onToggleMic = noop,
   onToggleCamera = noop,
   onToggleShare = noop,
@@ -44,8 +45,27 @@ export default function ControlBar({
       <IconButton label="Send a file" onClick={onSendFile} className="h-9 w-9 border-0 bg-surface-2 sm:h-11 sm:w-11">
         <Paperclip size={19} />
       </IconButton>
-      <IconButton label={chatOpen ? "Close chat" : "Open chat"} onClick={onToggleChat} active={chatOpen} className="h-9 w-9 border-0 bg-surface-2 sm:h-11 sm:w-11">
+      <IconButton
+        label={
+          chatOpen
+            ? "Close chat"
+            : chatUnread > 0
+              ? `Open chat, ${chatUnread} unread ${chatUnread === 1 ? "message" : "messages"}`
+              : "Open chat"
+        }
+        onClick={onToggleChat}
+        active={chatOpen}
+        className="relative h-9 w-9 border-0 bg-surface-2 sm:h-11 sm:w-11"
+      >
         <MessageSquare size={19} />
+        {chatUnread > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-extrabold text-white shadow-sm"
+          >
+            {chatUnread > 99 ? "99+" : chatUnread}
+          </span>
+        )}
       </IconButton>
       <button
         type="button"
