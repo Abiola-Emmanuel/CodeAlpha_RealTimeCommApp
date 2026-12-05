@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f4f6fb;
+  --foreground: #12182b;
+}
+
+@theme {
+  --color-bg: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f7;
+  --color-line: #e4e8f0;
+  --color-ink: #12182b;
+  --color-muted: #5b647a;
+  --color-primary: #087a4c;
+  --color-primary-bright: #0fa968;
+  --color-primary-soft: #e3f6ec;
+  --color-primary-ink: #066a42;
+  --color-danger: #dc2626;
+  --color-tile: #dfe5f1;
+  --color-tile-figure: #b6c1d9;
+  --color-amber: #f5a524;
+  --color-success: #16a34a;
+  --font-sans: var(--font-jakarta);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-jakarta), sans-serif;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input {
+  transition: all 160ms ease;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-tile-in {
+  animation: tile-in 280ms ease-out both;
+}
+
+.whiteboard-grid {
+  background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
